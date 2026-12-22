@@ -1,6 +1,6 @@
 Package: com.voring.screencoreswipe
 Name: ScreenCoreSwipe
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm64
 Description: 屏幕底边上滑，把当前全屏 App 交给 ScreenCore 的「全屏转分屏」入口，再由 ScreenCoreDock 把它收成侧贴浮窗：滑到设定高度给一次触感、松手生效、回落取消；只带手势触发器，不包含任何 dock 逻辑。
 Maintainer: Voring

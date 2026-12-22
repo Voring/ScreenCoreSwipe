@@ -80,7 +80,7 @@ plutil -replace ProbeOnly -bool YES /var/mobile/Library/Preferences/com.voring.s
 启动时先看三行探针结果：
 
 ```
-v0.1.0 loaded in SpringBoard (enabled=1 probeOnly=0)
+v0.1.1 loaded in SpringBoard (enabled=1 probeOnly=0)
 probe SBFluidSwitcherGestureManager: began=1 changed=1 ended=1 shouldBegin=1
 probe SBHomeGestureSwitcherModifier: inMultitasking=1 eventEnd=1 activating=1
 hooks installed: pan(3) shouldBegin=1 modifier(inMT=1 end=1 activating=1)

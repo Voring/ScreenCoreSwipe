@@ -1,50 +1,67 @@
-# ScreenCoreSwipe v0.1.0
+# ScreenCoreSwipe v0.1.1
 
 ## 版本号
 
 - 包名：`com.voring.screencoreswipe`
-- 版本：`0.1.0`
+- 版本：`0.1.1`
 - 依赖：`mobilesubstrate, com.susudear.screencore, com.voring.screencoredock`
 - 架构：`iphoneos-arm64`（编译 arm64 + arm64e）
 - 打包方案：`roothide`
 
-## 本版：底部上滑 → ScreenCore 侧贴
+## 0.1.1 修什么
 
-新增一个手势触发器：屏幕底边上滑，松手后调用 ScreenCore 的「全屏转分屏」入口，由 ScreenCoreDock 把它收成侧贴浮窗。
+0.1.0 真机现象：上滑到阈值有一次触感（手势 hook、阈值判定都正常），但**什么都没发生**。失败点只在最后那一次调用。改了三处：
 
-### 实现
-
-照抄 gracesplit（`Voring/gracesplit`）的底部上滑做法——借系统 Home 手势，在收尾时改掉去向，不自己造识别器：
-
-- `SBFluidSwitcherGestureManager`：`-_shouldBeginBottomEdgePanGesture:`、`-_handleSwitcherPanGestureBegan:`、`Changed:`、`Ended:`
-- `SBHomeGestureSwitcherModifier`：`-_inMultitaskingForLocation:translation:`（接管中返回 NO）、`-_responseForSBEventGestureEndWithEvent:finalDestination:`（透传）、`-_responseForActivatingFinalDestination:`（接管中 3 → 4）
-
-唯一的动作差异：不建自己的浮窗，改成调用
+### 1. 换主路径：直接调 ScreenCore 导出的 C 入口
 
 ```
--[SCFloatingSceneManager sc_openFrontmostApplicationAsSplitFromSourceRect:]
+void _SCFullscreenToSplitToolPerform(CGRect rect)     // 导出符号，arm64e 实际入口 0x11c88
 ```
 
-（ScreenCore 2.0.5 arm64e `0x48eb8`；ARC 的系统工具 `_SCFullscreenToSplitToolPerform` 也是走它。）
+这是 ARC 菜单「全屏转 ScreenCore 分屏」点下去走的那条函数，`dlsym(RTLD_DEFAULT, ...)` 直接拿到，**不需要任何单例**。原来的写法必须先 `+[SCFloatingSceneManager sc_sharedManager]` 取到 manager 才调，而这个类方法我从未静态验证过存在——取不到就静默放弃了。
 
-### 触发条件
+现在：`tool` 优先，取不到才退回 `-[SCFloatingSceneManager sc_openFrontmostApplicationAsSplitFromSourceRect:]`；四个常见单例选择子（`sc_sharedManager` / `sharedManager` / `sharedInstance` / `defaultManager`）轮询，命中哪个写日志。
 
-`Enabled` + ScreenCore 已加载 + 无 `activeSession` + 上滑 ≥ `max(30% 屏高, 200pt)` + 横向漂移 ≤ 60pt，松手时仍 ≥ 阈值 85%。
+### 2. 时序改到系统收尾之前
+
+`FireBeforeEnd`（默认 YES）：在 `orig_panEnded` **之前**触发。
+
+原因：`sc_openFrontmost...` 的实现第一步就是取 `sceneDriver.sc_frontmostApplicationBundleIdentifier`，有值才建窗。系统收尾之后前台已经变成卡片 / 桌面，这里就取到 nil，必然不建窗。
+
+### 3. 松手宽容从 85% 放到 75%，并加结果校验
+
+调用后 0.4s 复查 `activeSession`，没有就重试（最多 3 次），日志写明每次的 `tool/manager/session/frontmost` 四要素和源矩形。
+
+## 触发条件
+
+`Enabled` + ScreenCore 已加载 + 无 `activeSession` + 上滑 ≥ `max(30% 屏高, 200pt)` + 横向漂移 ≤ 60pt，松手时仍 ≥ 阈值 75%。
 
 越阈值给一次触感，回落取消。源矩形取触点 ±2pt。
 
-### 可调参数
+## 可调参数
 
-`/var/mobile/Library/Preferences/com.voring.screencoreswipe.plist`，改完立即生效。
+`/var/mobile/Library/Preferences/com.voring.screencoreswipe.plist`，改完立即生效、不用重装。
 
-`Enabled` / `ProbeOnly` / `MinLiftPercent`(0.30) / `MinLiftPoints`(200) / `MaxDriftPoints`(60) / `TriggerOnCross`(NO) / `IgnoreWhenFloatExists`(YES) / `HapticEnabled`(YES) / `LogVerbose`(YES)
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `Enabled` | YES | 总开关 |
+| `MinLiftPercent` | 0.30 | 上滑距离占当前屏高比例 |
+| `MinLiftPoints` | 200 | 上滑距离 pt 下限，与上例取大者 |
+| `MaxDriftPoints` | 60 | 横向漂移上限 |
+| `TriggerOnCross` | NO | YES = 越阈值立刻触发，不等松手 |
+| `FireBeforeEnd` | YES | 系统收尾前调用（App 仍是前台） |
+| `ProbeOnly` | NO | 只打日志不调用 |
+| `IgnoreWhenFloatExists` | YES | 已有浮窗时不介入 |
+| `HapticEnabled` | YES | 越阈值触感 |
+| `LogVerbose` | YES | 记录每次手势原始数值 |
 
-### 探针与失败保护
+## 探针与失败保护
 
-启动时把 7 个选择子的探测结果写进 `/var/mobile/Library/Logs/ScreenCoreSwipe.log`；关键方法缺失就**一个 hook 都不装**，系统上滑保持原样（fail-closed）。
+启动时把选择子探测结果写进 `/var/mobile/Library/Logs/ScreenCoreSwipe.log`（不可写退 `/tmp/`）；关键方法缺失就**一个 hook 都不装**，系统上滑保持原样。
 
-### 待真机确认
+## 若仍不生效
 
-1. 松手时 `sc_frontmostApplicationBundleIdentifier` 是否还有值（日志里 `open attempt=0 ok=?`）。取不到就改 `TriggerOnCross=YES`。
-2. `SBHomeGestureSwitcherModifier` 的三个方法在 16.4.1 是否都存在。
-3. 触发瞬间是否会先闪一下桌面。
+日志里看这两行就够定位：
+
+- `open attempt=0: tool=? manager=? session=? frontmost=?` —— `frontmost=(nil)` 说明时序还是晚，把 `TriggerOnCross` 改 YES（越过阈值即触发，手势还在进行中）。
+- `verify: 三次都没有 session` —— 入口都在，但 ScreenCore 在这个场景拒绝建窗（例如它认为当前不该开分屏）。
