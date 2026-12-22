@@ -1,3 +1,22 @@
+# ScreenCoreSwipe v0.1.2
+
+## 版本号
+
+- 包名：`com.voring.screencoreswipe`
+- 版本：`0.1.2`
+
+## 本版：触发高度改为 70% 屏高
+
+- `MinLiftPercent` 默认从 `0.30` 改为 `0.70`：从屏幕底边上滑到 **屏高的 70%**（iPhone 14 Pro 竖屏约 596pt）才判定触发。
+- 新增 `EndTolerance`，默认 `1.00`：松手复核不再打 25% 折扣，松手瞬间仍须达到完整阈值，否则视为回落取消。
+- 越阈值时的那次触感（`HapticEnabled`）相应移到 70% 处。
+
+## 判定顺序
+
+1. Began 记起点、屏高；已有浮窗且 `IgnoreWhenFloatExists=YES` 时完全不介入。
+2. Changed 时 `lift = 屏高 - 触点 y`，达到 `max(0.70×屏高, 200pt)` 且横向漂移 ≤ `MaxDriftPoints`(60) → 记 crossed 并给一次触感。
+3. Ended 时复核 `lift >= 阈值 × EndTolerance`（默认 1.0）且漂移 ≤ 120 → 调 ScreenCore，`FireBeforeEnd=YES` 时在系统收尾前触发。
+
 # ScreenCoreSwipe v0.1.1
 
 ## 版本号

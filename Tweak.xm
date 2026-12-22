@@ -1,6 +1,6 @@
 //
 //  Tweak.xm
-//  ScreenCoreSwipe  v0.1.1
+//  ScreenCoreSwipe  v0.1.2
 //
 //  实现方式照抄 gracesplit（Voring/gracesplit）的底部上滑触发：
 //    借系统 Home 上滑手势（SBFluidSwitcherGestureManager 的 bottom edge pan），
@@ -14,8 +14,9 @@
 //
 //  可调参数（/var/mobile/Library/Preferences/com.voring.screencoreswipe.plist，改完立即生效）：
 //    Enabled               BOOL   默认 YES   总开关
-//    MinLiftPercent        Real   默认 0.30  触发所需上滑距离（占当前屏高比例）
-//    MinLiftPoints         Real   默认 200   触发所需上滑距离（pt，与上例取较大者）
+//    MinLiftPercent        Real   默认 0.70  触发所需上滑距离（占当前屏高比例）
+//    MinLiftPoints         Real   默认 200   上滑距离 pt 下限（与上例取较大者）
+//    EndTolerance          Real   默认 1.00  松手复核比例（1.0 = 松手时仍需达到完整阈值）
 //    MaxDriftPoints        Real   默认 60    允许的横向漂移上限（pt）
 //    TriggerOnCross        BOOL   默认 NO    YES = 越过阈值立刻触发（不等松手）
 //    FireBeforeEnd         BOOL   默认 YES   在系统手势收尾前调用（此时 App 仍是前台）
@@ -266,7 +267,7 @@ static BOOL SCWShouldArm(void) {
 }
 
 static double SCWNeed(double *outPoints, double *outDrift) {
-    double percent = SCWPrefDouble(@"MinLiftPercent", 0.30);
+    double percent = SCWPrefDouble(@"MinLiftPercent", 0.70);
     double points = SCWPrefDouble(@"MinLiftPoints", 200.0);
     double drift = SCWPrefDouble(@"MaxDriftPoints", 60.0);
     if (outPoints) *outPoints = points;
@@ -434,12 +435,15 @@ static void hook_panEnded(id self, SEL _cmd, UIPanGestureRecognizer *gesture) {
             CGFloat drift = fabs(sLastPoint.x - sStartPoint.x);
             double needPoints = 0.0, maxDrift = 0.0;
             double need = SCWNeed(&needPoints, &maxDrift);
-            // 松手时再判一次，允许 75% 宽容（手指回弹）
-            if (lift >= need * 0.75 && drift <= maxDrift * 2.0) {
+            // 松手复核：EndTolerance 默认 1.0，即松手时仍须达到完整阈值（不折算）
+            double tol = SCWPrefDouble(@"EndTolerance", 1.0);
+            if (tol < 0.5) tol = 0.5;
+            if (tol > 1.0) tol = 1.0;
+            if (lift >= need * tol && drift <= maxDrift * 2.0) {
                 shouldFire = YES;
             } else {
-                SCW_LOG(@"ended below threshold: lift=%.0f need=%.0f drift=%.0f -> 不触发",
-                        lift, need, drift);
+                SCW_LOG(@"ended below threshold: lift=%.0f need=%.0f(×%.2f) drift=%.0f -> 不触发",
+                        lift, need, tol, drift);
                 sConsumed = YES;
             }
         }
@@ -553,7 +557,7 @@ static void SCWInstallHooks(int attempt) {
 
 __attribute__((constructor)) static void SCWInit(void) {
     @autoreleasepool {
-        SCW_LOG(@"v0.1.1 loaded in %@ (enabled=%d probeOnly=%d)",
+        SCW_LOG(@"v0.1.2 loaded in %@ (enabled=%d probeOnly=%d)",
                 [[NSProcessInfo processInfo] processName], SCWEnabled(), SCWProbeOnly());
         SCWInstallHooks(0);
     }
