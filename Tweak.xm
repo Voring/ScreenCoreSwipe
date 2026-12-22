@@ -26,6 +26,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <substrate.h>
 
@@ -99,10 +100,22 @@ static double SCWPrefDouble(NSString *key, double fallback) {
 #pragma mark - ScreenCore 接口（只声明，实现由 ScreenCore.dylib 提供）
 
 @interface SCFloatingSceneManager : NSObject
-+ (instancetype)sc_sharedManager;
 - (id)activeSession;
 - (BOOL)sc_openFrontmostApplicationAsSplitFromSourceRect:(CGRect)rect;
 @end
+
+// 运行时取类，不在链接期引用 _OBJC_CLASS_$_SCFloatingSceneManager
+static id SCWManager(void) {
+    static Class managerClass = Nil;
+    if (!managerClass) managerClass = NSClassFromString(@"SCFloatingSceneManager");
+    if (!managerClass) return nil;
+    id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+    @try {
+        return send((id)managerClass, NSSelectorFromString(@"sc_sharedManager"));
+    } @catch (__unused NSException *e) {
+        return nil;
+    }
+}
 
 #pragma mark - SpringBoard 手势接口（只声明，实现由 SpringBoard 提供）
 
@@ -186,9 +199,7 @@ static BOOL SCWShouldArm(void) {
 
     if (!SCWPrefBool(@"IgnoreWhenFloatExists", YES)) return YES;
 
-    id manager = nil;
-    @try { manager = [SCFloatingSceneManager sc_sharedManager]; }
-    @catch (__unused NSException *e) {}
+    id manager = SCWManager();
     if (!manager) return YES;
 
     id session = nil;
@@ -219,9 +230,7 @@ static void SCWOpenFrontmost(int attempt) {
         SCW_LOG(@"open: ScreenCore 未加载，放弃");
         return;
     }
-    id manager = nil;
-    @try { manager = [SCFloatingSceneManager sc_sharedManager]; }
-    @catch (__unused NSException *e) {}
+    id manager = SCWManager();
     if (!manager) {
         SCW_LOG(@"open: sc_sharedManager 取不到，放弃");
         return;

@@ -13,5 +13,7 @@ TWEAK_NAME = ScreenCoreSwipe
 ScreenCoreSwipe_FILES = Tweak.xm
 ScreenCoreSwipe_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 ScreenCoreSwipe_FRAMEWORKS = UIKit AudioToolbox
+# ScreenCore 的类由 ScreenCore.dylib 在运行时提供，链接期不解析
+ScreenCoreSwipe_LDFLAGS = -undefined dynamic_lookup
 
 include $(THEOS_MAKE_PATH)/tweak.mk
