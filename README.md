@@ -58,7 +58,7 @@ ScreenCoreDock 把 hook 挂在这个方法上，所以**只要调用它，落地
 |---|---|---|---|
 | `Enabled` | BOOL | YES | 总开关 |
 | `ProbeOnly` | BOOL | NO | 只打日志，不调用 ScreenCore（探针模式） |
-| `MinLiftPercent` | Real | 0.70 | 触发所需上滑比例（占当前屏高） |
+| `MinLiftPercent` | Real | 0.50 | 触发所需上滑比例（占当前屏高） |
 | `EndTolerance` | Real | 1.00 | 松手复核比例，1.0 = 松手时仍须达到完整阈值 |
 | `MinLiftPoints` | REAL | 200 | 触发所需上滑 pt，与上例取较大者 |
 | `MaxDriftPoints` | Real | 60 | 允许的横向漂移 |

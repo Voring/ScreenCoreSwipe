@@ -1,3 +1,15 @@
+# ScreenCoreSwipe v0.1.3
+
+## 版本号
+
+- 包名：`com.voring.screencoreswipe`
+- 版本：`0.1.3`
+
+## 本版：触发高度回到 50% 屏高
+
+- `MinLiftPercent` 默认 `0.70` → `0.50`：iPhone 14 Pro 竖屏阈值从约 596pt 降到约 426pt，手指滑到屏幕中部即触发。
+- 判定逻辑与 0.1.2 完全一致（阈值、漂移、松手复核都未改动），只换默认值；仍可用 plist 覆盖。
+
 # ScreenCoreSwipe v0.1.2
 
 ## 版本号

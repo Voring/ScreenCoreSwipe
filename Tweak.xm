@@ -1,6 +1,6 @@
 //
 //  Tweak.xm
-//  ScreenCoreSwipe  v0.1.2
+//  ScreenCoreSwipe  v0.1.3
 //
 //  实现方式照抄 gracesplit（Voring/gracesplit）的底部上滑触发：
 //    借系统 Home 上滑手势（SBFluidSwitcherGestureManager 的 bottom edge pan），
@@ -14,7 +14,7 @@
 //
 //  可调参数（/var/mobile/Library/Preferences/com.voring.screencoreswipe.plist，改完立即生效）：
 //    Enabled               BOOL   默认 YES   总开关
-//    MinLiftPercent        Real   默认 0.70  触发所需上滑距离（占当前屏高比例）
+//    MinLiftPercent        Real   默认 0.50  触发所需上滑距离（占当前屏高比例）
 //    MinLiftPoints         Real   默认 200   上滑距离 pt 下限（与上例取较大者）
 //    EndTolerance          Real   默认 1.00  松手复核比例（1.0 = 松手时仍需达到完整阈值）
 //    MaxDriftPoints        Real   默认 60    允许的横向漂移上限（pt）
@@ -267,7 +267,7 @@ static BOOL SCWShouldArm(void) {
 }
 
 static double SCWNeed(double *outPoints, double *outDrift) {
-    double percent = SCWPrefDouble(@"MinLiftPercent", 0.70);
+    double percent = SCWPrefDouble(@"MinLiftPercent", 0.50);
     double points = SCWPrefDouble(@"MinLiftPoints", 200.0);
     double drift = SCWPrefDouble(@"MaxDriftPoints", 60.0);
     if (outPoints) *outPoints = points;
